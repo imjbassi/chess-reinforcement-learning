@@ -36,6 +36,15 @@ PIECE_FILES = {
     'b':'bB.png','r':'bR.png','q':'bQ.png','k':'bK.png'
 }
 
+# Function to load trained weights saved by train.py, if there are any
+def load_checkpoint(model, device):
+    """Load model_latest.pt into model. Returns the path used, or None."""
+    for path in ("model_latest.pt", os.path.join(PROJECT, "model_latest.pt")):
+        if os.path.exists(path):
+            model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
+            return path
+    return None
+
 # Function to load chess piece images
 def load_images():
     imgs = {}
@@ -199,10 +208,10 @@ def selfplay_viz(n_games=2, delay=200):
     
     # PYTHON-ONLY CHESS IMPLEMENTATION (No C++ extension)
     initial_position = {
-        0: 'r', 1: 'n', 2: 'b', 3: 'q', 4: 'k', 5: 'b', 6: 'n', 7: 'r',
-        8: 'p', 9: 'p', 10: 'p', 11: 'p', 12: 'p', 13: 'p', 14: 'p', 15: 'p',
-        48: 'P', 49: 'P', 50: 'P', 51: 'P', 52: 'P', 53: 'P', 54: 'P', 55: 'P',
-        56: 'R', 57: 'N', 58: 'B', 59: 'Q', 60: 'K', 61: 'B', 62: 'N', 63: 'R'
+        0: 'R', 1: 'N', 2: 'B', 3: 'Q', 4: 'K', 5: 'B', 6: 'N', 7: 'R',
+        8: 'P', 9: 'P', 10: 'P', 11: 'P', 12: 'P', 13: 'P', 14: 'P', 15: 'P',
+        48: 'p', 49: 'p', 50: 'p', 51: 'p', 52: 'p', 53: 'p', 54: 'p', 55: 'p',
+        56: 'r', 57: 'n', 58: 'b', 59: 'q', 60: 'k', 61: 'b', 62: 'n', 63: 'r'
     }
     
     # Function to draw pieces from board state
@@ -227,16 +236,22 @@ def selfplay_viz(n_games=2, delay=200):
         # Try to load neural network
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model = ChessNet().to(device)
+        checkpoint_path = load_checkpoint(model, device)
         model.eval()
         model_loaded = True
-        print("Neural network loaded")
+        if checkpoint_path:
+            print(f"Neural network loaded from {checkpoint_path}")
+        else:
+            print("No model_latest.pt found - using untrained network")
     except Exception as e:
         model_loaded = False
+        checkpoint_path = None
         print(f"Could not load neural network: {e}")
     
     screen.fill((0, 0, 0))
     screen.blit(font.render("Starting games...", True, (0, 200, 0)), (10, SIZE + 20))
-    screen.blit(font.render(f"Using {'RL model' if model_loaded else 'random policy'}", True, (0, 200, 0)), (10, SIZE + 60))
+    policy_label = ('RL model' if checkpoint_path else 'untrained model') if model_loaded else 'random policy'
+    screen.blit(font.render(f"Using {policy_label}", True, (0, 200, 0)), (10, SIZE + 60))
     pygame.display.flip()
     pygame.time.wait(1000)
     
@@ -258,12 +273,17 @@ if __name__ == "__main__":
         try:
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
             model = ChessNet().to(device)
+            checkpoint_path = load_checkpoint(model, device)
             model.eval()
             model_loaded = True
             screen.fill((0, 0, 0))
-            screen.blit(font.render("Neural network loaded successfully!", True, (0, 200, 0)), (10, SIZE + 20))
+            if checkpoint_path:
+                screen.blit(font.render("Neural network loaded successfully!", True, (0, 200, 0)), (10, SIZE + 20))
+                print(f"Neural network loaded from {checkpoint_path}")
+            else:
+                screen.blit(font.render("No model_latest.pt - untrained network", True, (200, 200, 0)), (10, SIZE + 20))
+                print("No model_latest.pt found - using untrained network")
             pygame.display.flip()
-            print("Neural network loaded")
             pygame.time.wait(1000)
         except Exception as e:
             model_loaded = False
@@ -285,10 +305,10 @@ if __name__ == "__main__":
             
         # PYTHON-ONLY CHESS IMPLEMENTATION (Fallback when C++ unavailable)
         initial_position = {
-            0: 'r', 1: 'n', 2: 'b', 3: 'q', 4: 'k', 5: 'b', 6: 'n', 7: 'r',
-            8: 'p', 9: 'p', 10: 'p', 11: 'p', 12: 'p', 13: 'p', 14: 'p', 15: 'p',
-            48: 'P', 49: 'P', 50: 'P', 51: 'P', 52: 'P', 53: 'P', 54: 'P', 55: 'P',
-            56: 'R', 57: 'N', 58: 'B', 59: 'Q', 60: 'K', 61: 'B', 62: 'N', 63: 'R'
+            0: 'R', 1: 'N', 2: 'B', 3: 'Q', 4: 'K', 5: 'B', 6: 'N', 7: 'R',
+            8: 'P', 9: 'P', 10: 'P', 11: 'P', 12: 'P', 13: 'P', 14: 'P', 15: 'P',
+            48: 'p', 49: 'p', 50: 'p', 51: 'p', 52: 'p', 53: 'p', 54: 'p', 55: 'p',
+            56: 'r', 57: 'n', 58: 'b', 59: 'q', 60: 'k', 61: 'b', 62: 'n', 63: 'r'
         }
         
         # Unified chess engine wrapper functions
@@ -389,8 +409,8 @@ if __name__ == "__main__":
                     
                     # Pawn moves
                     if piece_type == 'p':
-                        direction = -8 if turn_white else 8
-                        start_rank = 6 if turn_white else 1
+                        direction = 8 if turn_white else -8
+                        start_rank = 1 if turn_white else 6
                         # one step forward
                         target = sq + direction
                         if 0 <= target < 64 and target not in position:
@@ -559,9 +579,9 @@ if __name__ == "__main__":
                             position[rook_to] = rook
                     
                 # Handle pawn promotion (simplified - always promote to queen)
-                if piece == 'P' and to_rank == 0:  # White pawn on 8th rank
+                if piece == 'P' and to_rank == 7:  # White pawn on 8th rank
                     position[to_sq] = 'Q'
-                elif piece == 'p' and to_rank == 7:  # Black pawn on 1st rank
+                elif piece == 'p' and to_rank == 0:  # Black pawn on 1st rank
                     position[to_sq] = 'q'
             
             return position
@@ -597,10 +617,18 @@ if __name__ == "__main__":
             # Set turn plane (all 1s for current player to move)
             tensor[0, 12, :, :] = 1.0 if white_to_move else 0.0
             
-            # Fill remaining planes with features the model might expect
-            # Plane 13: En passant possibilities
-            # Plane 14: Castling rights
-            # Plane 15-17: Other game state features
+            # Planes 13-16: castling rights (WK, WQ, BK, BQ); plane 17: en passant
+            # target square. Only the C++ engine tracks these; the Python fallback
+            # has no castling or en passant, so its planes stay zero.
+            if use_cpp_engine:
+                cpp_board = chess_board._board
+                rights = cpp_board.castling_rights()
+                for i, bit in enumerate((1, 2, 4, 8)):
+                    if rights & bit:
+                        tensor[0, 13 + i, :, :] = 1.0
+                ep = cpp_board.ep_square()
+                if ep >= 0:
+                    tensor[0, 17, ep // 8, ep % 8] = 1.0
             
             return tensor
             
@@ -617,7 +645,7 @@ if __name__ == "__main__":
                         king_square = sq
                         break
                         
-                if king_square and is_square_attacked(position, king_square, not white_to_move):
+                if king_square is not None and is_square_attacked(position, king_square, not white_to_move):
                     return True, "Checkmate" + (" - Black wins!" if white_to_move else " - White wins!")
                 else:
                     return True, "Stalemate - Draw!"
@@ -722,8 +750,10 @@ if __name__ == "__main__":
                         
                         # Fall back to a legal move if necessary
                         if not legal_move_found:
+                            # Promotions are 5-character UCI (e7e8q) but share the
+                            # from-to index; the engine lists the queen first
                             for legal_move in legal_moves:
-                                if legal_move.startswith(move[:2]):  # Same starting position
+                                if legal_move.startswith(move):  # Same from and to squares
                                     move = legal_move
                                     legal_move_found = True
                                     break

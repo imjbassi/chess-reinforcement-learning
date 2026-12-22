@@ -72,7 +72,7 @@ The board state is encoded into 18 distinct channels:
 
 * **Self-Play**: AI plays games against itself, generating comprehensive training datasets.
 * **Training**: Neural network parameters updated using results of self-play games.
-* **Evaluation**: New models tested against previous versions to measure performance improvements.
+* **Evaluation**: Not automated yet; there is no script that plays new models against previous versions.
 * **Iteration**: Continuous process iteratively enhancing the AI's playing strength.
 
 ### Move Generation
@@ -111,9 +111,10 @@ cmake --build build --parallel
 ```
 
 The compiled `chessengine` module lands in `build/`. Add it to `PYTHONPATH` (or run
-from the `build/` directory) so the Python code can import it. If the C++ engine is
-not available, the training pipeline automatically falls back to the pure-Python
-chess implementation in `python/train/python_chess.py`.
+from the `build/` directory) so the Python code can import it. The C++ engine is
+used by the PyGame visualization and the tests; self-play training (`selfplay.py`)
+always uses the pure-Python chess implementation in `python/train/python_chess.py`,
+whether or not the C++ engine is built.
 
 ### Usage
 

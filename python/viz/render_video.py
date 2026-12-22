@@ -69,19 +69,39 @@ CHECK_RED = (197, 58, 50)
 FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 
 
+def _load_font(name, size):
+    """Load a DejaVu font, looking beyond FONT_DIR on other platforms."""
+    candidates = [os.path.join(FONT_DIR, name), name]
+    try:
+        import matplotlib
+        candidates.append(os.path.join(matplotlib.get_data_path(),
+                                       'fonts', 'ttf', name))
+    except Exception:
+        pass
+    for path in candidates:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size)
+    except TypeError:  # Pillow < 10.1 has no sized default font
+        return ImageFont.load_default()
+
+
 def font(size, bold=False):
     name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
+    return _load_font(name, size)
 
 
 def serif(size, bold=False):
     name = "DejaVuSerif-Bold.ttf" if bold else "DejaVuSerif.ttf"
-    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
+    return _load_font(name, size)
 
 
 def mono(size, bold=False):
     name = "DejaVuSansMono-Bold.ttf" if bold else "DejaVuSansMono.ttf"
-    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
+    return _load_font(name, size)
 
 
 PIECE_LETTER = {PAWN: 'P', KNIGHT: 'N', BISHOP: 'B', ROOK: 'R', QUEEN: 'Q', KING: 'K'}
@@ -154,12 +174,15 @@ def play_game(net, max_plies, temperature, seed):
         elif abs(board.board[fr, ff]) == PAWN and ff != tf:
             captured_sq = (fr, tf)  # en passant
 
+        # The value head is trained on side-to-move targets; the gauge and
+        # value bar are labelled from White's point of view.
+        v = float(value.item())
         plies.append({
             'board': board.board.copy(),
             'white_to_move': board.white_to_move,
             'move': chosen,
             'top': top,
-            'value': float(value.item()),
+            'value': v if board.white_to_move else -v,
             'captured_sq': captured_sq,
         })
         board.apply_move(chosen)

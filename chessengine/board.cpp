@@ -201,13 +201,14 @@ void Board::apply_move_without_validation(const std::string &uci) {
     // Update castling rights
     if (white_to_move_) {
         if (fb & (1ULL << 4)) castling_rights_ &= ~(1 | 2);  // White king moved
-        if (from == 0 || to == 0) castling_rights_ &= ~2;     // White queenside rook
-        if (from == 7 || to == 7) castling_rights_ &= ~1;     // White kingside rook
     } else {
         if (fb & (1ULL << 60)) castling_rights_ &= ~(4 | 8);  // Black king moved
-        if (from == 56 || to == 56) castling_rights_ &= ~8;   // Black queenside rook
-        if (from == 63 || to == 63) castling_rights_ &= ~4;   // Black kingside rook
     }
+    // A rook leaving its home square, or being captured on it, ends that right
+    if (from == 0 || to == 0) castling_rights_ &= ~2;     // White queenside rook
+    if (from == 7 || to == 7) castling_rights_ &= ~1;     // White kingside rook
+    if (from == 56 || to == 56) castling_rights_ &= ~8;   // Black queenside rook
+    if (from == 63 || to == 63) castling_rights_ &= ~4;   // Black kingside rook
 
     // Update en passant square
     if (pawn && std::abs(to - from) == 16) {

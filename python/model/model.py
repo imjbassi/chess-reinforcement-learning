@@ -14,12 +14,13 @@ def encode_board(chessboard):
     - Plane 17: En passant target square
     
     Args:
-        chessboard: A ChessBoard instance with an internal C++ Board accessible via ._b
+        chessboard: A ChessBoard wrapper (internal C++ Board in ._board) or the
+                    C++ Board itself
         
     Returns:
         torch.Tensor: Shape (1, 18, 8, 8) tensor on CUDA device if available, else CPU
     """
-    b = chessboard._b
+    b = getattr(chessboard, '_board', chessboard)
     planes = []
     
     # Encode piece positions (12 planes: 6 piece types × 2 colors)
