@@ -1,7 +1,6 @@
 import torch
 import torch.nn.functional as F
 from torch.utils.data import TensorDataset, DataLoader
-import numpy as np
 import csv
 import os
 import sys
@@ -9,6 +8,7 @@ import sys
 # Add parent directory to path for imports
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from model.model import ChessNet
+from model.safe_io import load_model_checkpoint, load_selfplay_data
 
 
 def train(batch_size=32, epochs=500, lr=1e-3, resume=True, kl_coeff=1e-4, data_path="selfplay.pt"):
@@ -26,18 +26,19 @@ def train(batch_size=32, epochs=500, lr=1e-3, resume=True, kl_coeff=1e-4, data_p
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print(f"Using device: {device}")
     
-    # Load self-play examples
+    # Load self-play examples from the safe tensor format (weights_only=True).
+    # Legacy pickled selfplay.pt files are rejected with a clear error.
     if not os.path.exists(data_path):
         raise FileNotFoundError(f"Training data not found at {data_path}")
-    
-    examples = torch.load(data_path, map_location=device, weights_only=False)
-    print(f"Loaded {len(examples)} training examples")
-    
+
+    data = load_selfplay_data(data_path)
+    print(f"Loaded {data['states'].shape[0]} training examples")
+
     # Prepare training data
-    # Each example is (state_tensor, policy_distribution, value)
-    states = torch.cat([ex[0] for ex in examples], dim=0)
-    pis = torch.from_numpy(np.stack([ex[1] for ex in examples])).to(device)
-    zs = torch.tensor([ex[2] for ex in examples], dtype=torch.float32).unsqueeze(1).to(device)
+    # states: (N, 18, 8, 8), pis: (N, 4096) move distributions, zs: (N, 1) outcomes
+    states = data["states"].to(device)
+    pis = data["policies"].to(device)
+    zs = data["outcomes"].unsqueeze(1).to(device)
 
     ds = TensorDataset(states, pis, zs)
     loader = DataLoader(ds, batch_size=batch_size, shuffle=True, num_workers=0)
@@ -53,7 +54,7 @@ def train(batch_size=32, epochs=500, lr=1e-3, resume=True, kl_coeff=1e-4, data_p
     # Resume from checkpoint if requested
     if resume and os.path.exists("model_latest.pt"):
         print("🔁 Resuming from model_latest.pt")
-        checkpoint = torch.load("model_latest.pt", map_location=device, weights_only=True)
+        checkpoint = load_model_checkpoint("model_latest.pt", map_location=device)
         net.load_state_dict(checkpoint)
 
     log = []

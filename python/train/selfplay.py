@@ -29,6 +29,8 @@ except Exception as e:
     CPP_ENGINE_AVAILABLE = False
     from model.model import ChessNet
 
+from model.safe_io import load_model_checkpoint, save_selfplay_data
+
 
 def _uci_to_index(uci):
     """
@@ -147,6 +149,10 @@ def selfplay(net, n_games=10, max_plies=200, temperature=1.0):
             - state: encoded board position
             - policy: move probability distribution used
             - outcome: final game result from the perspective of the player to move
+
+    Data is written to ``selfplay.pt`` (and periodic ``selfplay_partial.pt``)
+    in the safe tensor format defined in ``model.safe_io``: plain tensors only,
+    loadable with ``torch.load(..., weights_only=True)``.
     """
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print(f"Using device: {device}")
@@ -230,7 +236,7 @@ def selfplay(net, n_games=10, max_plies=200, temperature=1.0):
             # Save progress periodically
             if (g + 1) % 2 == 0:
                 try:
-                    torch.save(examples, "selfplay_partial.pt")
+                    save_selfplay_data("selfplay_partial.pt", examples)
                     print(f"Saved {len(examples)} examples after {g+1} games")
                 except Exception as e:
                     print(f"Error saving partial progress: {e}")
@@ -243,7 +249,7 @@ def selfplay(net, n_games=10, max_plies=200, temperature=1.0):
     # Save all examples at the end
     if examples:
         try:
-            torch.save(examples, "selfplay.pt")
+            save_selfplay_data("selfplay.pt", examples)
             print(f"Self-play complete: saved {len(examples)} examples")
         except Exception as e:
             print(f"Error saving final examples: {e}")
@@ -263,7 +269,8 @@ if __name__ == "__main__":
         try:
             print(f"Loading model from {model_path}")
             device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-            net.load_state_dict(torch.load(model_path, map_location=device))
+            # Safe load: state_dict tensors only; pickle payloads are never run.
+            net.load_state_dict(load_model_checkpoint(model_path, map_location=device))
             print("Model loaded successfully")
         except Exception as e:
             print(f"Error loading model: {e}")

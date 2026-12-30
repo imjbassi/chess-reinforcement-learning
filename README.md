@@ -4,13 +4,13 @@
   <img src="chess_rl.gif" alt="Chess-RL Demo" />
 </div>
 
-Chess-RL is an AI-driven chess engine that learns and improves through reinforcement learning, inspired by AlphaZero's groundbreaking methodology. Combining the speed and efficiency of C++ with the flexibility of Python and PyTorch, Chess-RL autonomously develops chess strategies through continuous self-play and neural network training.
+Chess-RL is a learning project that implements a C++ chess engine and a PyTorch policy/value network with a self-play training loop, in the spirit of AlphaZero. It is not a demonstrated strong chess player: no trained checkpoint, training log, game result or evaluation benchmark is committed, so the project makes no claim about playing strength. The engine, model and training pipeline are implemented and unit-tested.
 
 ---
 
 ## Project Overview
 
-This project integrates a high-performance C++ chess engine with a PyTorch neural network, trained solely through self-play. By employing reinforcement learning, Chess-RL evolves its gameplay without relying on external chess expertise or predefined strategies.
+This project integrates a C++ chess engine with a PyTorch neural network and a self-play training loop. The training code is here; whether it improves over an untrained network has not been measured in this repository.
 
 ---
 
@@ -159,7 +159,15 @@ python -m pytest tests/ -v
 
 ## Development Status
 
-Chess-RL successfully demonstrates the principles and effectiveness of reinforcement learning within the chess domain. The hybrid approach of using both C++ (for performance optimization) and Python (for rapid development and visualization) offers a balance of efficiency and flexibility. Visualization tools provide clear insights into the AI's decision-making process during training and gameplay.
+The C++ engine (perft-tested), Python engine, model, self-play data writers and training loop are implemented. **Reinforcement-learning effectiveness is not established:** there is no trained model, no loss/game log and no evaluation script committed, and the README's earlier wording claiming otherwise has been removed. Known limitations in the current code:
+
+- The 4096-action policy does not distinguish underpromotions; promotion moves are represented as queen promotions.
+- When the policy has no legal move among sampled candidates, self-play falls back to a uniform random move but stores it as a one-hot policy target.
+- Exceptions inside a self-play game are caught and the run continues, so a nominal game count can include failed games.
+- Loading `model_latest.pt` from the old pickled format with `weights_only=True` is intentionally rejected; retrain or re-save checkpoints in the safe tensor format.
+- `python/train/train.py --resume` warm-starts model weights but starts a fresh epoch/best-loss schedule.
+
+The hybrid C++/Python structure is useful for learning and visualization; treat it as a working prototype, not evidence of learned chess skill.
 
 ---
 
@@ -171,7 +179,7 @@ Contributions, feature requests, and bug reports are welcome. Please open an iss
 
 ## License
 
-This project is licensed under the MIT License – see the [LICENSE](LICENSE) file for details.
+The code is licensed under the MIT License - see the [LICENSE](LICENSE) file. Documentation, diagrams and images (including the GIF and terminal screenshot) are licensed under Creative Commons Attribution 4.0 International, see [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0). Copyright (c) 2026 Jaiveer Bassi.
 
 ---
 
